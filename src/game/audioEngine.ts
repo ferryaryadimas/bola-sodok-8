@@ -18,6 +18,75 @@ export class AudioEngine {
     return this.ctx;
   }
 
+  playBreakShot(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const burst = (t0: number, freq: number, vol: number, dur: number, type: OscillatorType) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now + t0);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq * 0.45), now + t0 + dur);
+      gain.gain.setValueAtTime(vol, now + t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + t0 + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + t0);
+      osc.stop(now + t0 + dur + 0.02);
+    };
+    burst(0, 95, 0.34, 0.24, "sine");
+    burst(0, 1400, 0.16, 0.05, "square");
+    if ("vibrate" in navigator) navigator.vibrate([25, 40, 25]);
+  }
+
+  playBallPlace(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.085);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  playTurnChime(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.exponentialRampToValueAtTime(1318, now + 0.12);
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.24);
+  }
+
+  playUiClick(): void {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(1250, now);
+    osc.frequency.exponentialRampToValueAtTime(830, now + 0.05);
+    gain.gain.setValueAtTime(0.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+
   playCueStrike(power: number): void {
     const ctx = this.getCtx();
     if (!ctx) return;

@@ -431,6 +431,104 @@
       .player-name { max-width: 78px; font-size: 11px; }
       .lobby-grid { grid-template-columns: 1fr; }
     }
+
+    /* ============ BERANDA ============ */
+    .lobby-card {
+      width: min(680px, 100%);
+      max-height: 96dvh;
+      overflow-y: auto;
+      background: radial-gradient(closest-side, #141d33, #0a0f1e 78%);
+      border: 1px solid #2c3a5e;
+      text-align: center;
+      padding: 20px 22px 18px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.07);
+    }
+    .lobby-badge {
+      display: inline-block; font-size: 9px; letter-spacing: 4px; font-weight: 800;
+      color: #8fa3cf; padding: 6px 16px; border: 1px solid #2c3a5e; border-radius: 999px;
+      background: rgba(18,28,51,0.66);
+    }
+    .lobby-title {
+      margin: 12px 0 2px; font-size: clamp(34px, 8vw, 52px); font-style: italic; line-height: 1;
+      background: linear-gradient(180deg, #fff7d6 6%, #ffd75e 28%, #e5a92c 47%, #fff3b0 58%, #c8851d 72%, #7a4f08 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 3px 0 #261a04) drop-shadow(0 14px 26px rgba(0,0,0,0.6));
+    }
+    .lobby-title em { font-style: italic; }
+    .lobby-sub { margin: 2px 0 14px; font-size: 12px; color: #a9b6de; }
+    .gcards { display: flex; gap: 12px; margin-bottom: 12px; }
+    .gcard {
+      position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 7px;
+      padding: 14px 8px 12px; border-radius: 18px; cursor: pointer;
+      border: 1.5px solid #27334f; background: linear-gradient(180deg, #182238f2, #101828f2);
+      box-shadow: 0 12px 30px #0008, inset 0 1px 0 #ffffff12; transition: transform .18s, box-shadow .18s, border-color .18s; color: inherit;
+    }
+    .gcard:hover { transform: translateY(-3px); }
+    .gcard.active { border-color: #ffd75e; box-shadow: 0 0 0 3px #ffd75e2e, 0 18px 44px #000b, inset 0 1px 0 #ffffff1e; }
+    .gcard.active::after {
+      content: '✓'; position: absolute; top: 9px; right: 9px; width: 22px; height: 22px; border-radius: 50%;
+      background: linear-gradient(180deg, #ffd75e, #e0a32a); color: #3a2704; font-weight: 900; font-size: 12px;
+      display: grid; place-items: center; box-shadow: 0 2px 6px #0009;
+    }
+    .gball {
+      width: 62px; height: 62px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+      box-shadow: inset -5px -8px 14px #000b, inset 4px 6px 10px #ffffff33, 0 8px 18px #000b;
+    }
+    .gball i { width: 26px; height: 26px; border-radius: 50%; background: #f5f2e8; color: #111; font-style: normal; font-weight: 900; display: grid; place-items: center; font-size: 13px; position: relative; }
+    .g8 { background: radial-gradient(circle at 35% 31%, #5a606d, #191c23 58%, #05070b); }
+    .g9 { background: radial-gradient(circle at 35% 31%, #ffea7a, #f2b705 55%, #8a5a00); position: relative; }
+    .g9::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 18px; transform: translateY(-50%); background: #f5f2e8; }
+    .gname { font-size: 12px; font-weight: 900; letter-spacing: 3px; color: #e8ecf8; }
+    .gcard.active .gname { color: #ffd75e; }
+    .gdesc { font-size: 9.5px; color: #7f8db5; line-height: 1.5; min-height: 3.9em; }
+    .name-row { justify-content: center; margin-bottom: 12px; }
+    .name-row input { max-width: 260px; text-align: center; }
+    .sel-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; text-align: left; }
+    .sel-label { font-size: 9px; letter-spacing: 2.5px; font-weight: 800; color: #8fa3cf; min-width: 52px; }
+    .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+    .swatch {
+      display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 6px; border-radius: 10px;
+      border: 1px solid transparent; background: transparent; color: #8fa3cf; transition: all .16s;
+    }
+    .swatch:hover { color: #f3f6f4; transform: translateY(-2px); }
+    .swatch .chip { width: 46px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); box-shadow: inset 0 2px 3px #ffffff2e, inset 0 -2px 4px #00000055, 0 2px 5px #0008; }
+    .swatch > span:last-child { font-size: 8px; font-weight: 800; letter-spacing: .5px; }
+    .swatch.active { border-color: #ffd75e77; background: #ffd75e14; color: #ffd75e; }
+    .cue-strip {
+      display: flex; gap: 7px; overflow-x: auto; padding: 4px 2px 8px; flex: 1;
+      scrollbar-width: thin; scrollbar-color: #2c3a5e transparent;
+    }
+    .cue-item {
+      flex: 0 0 auto; width: 132px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 6px 6px 5px; border-radius: 11px; border: 1px solid #27334f; background: #121a30; color: #b9c6e6; transition: border-color .16s, box-shadow .16s;
+    }
+    .cue-item:hover { border-color: #3b82f6; }
+    .cue-item.active { border-color: #ffd75e; box-shadow: 0 0 0 2px #ffd75e33, 0 4px 12px #0008; }
+    .cue-item canvas { width: 116px; height: 6px; }
+    .cue-item b { font-size: 8.5px; color: #e8ecf8; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+    .cue-item span { font-size: 7px; letter-spacing: .6px; color: #6f7ea8; text-transform: uppercase; }
+
+    /* popup BALL IN HAND */
+    #bihand-pop {
+      position: fixed; left: 50%; top: max(104px, calc(env(safe-area-inset-top) + 100px));
+      transform: translateX(-50%); z-index: 55; display: flex; align-items: center; gap: 10px;
+      background: linear-gradient(180deg, #1a2744f2, #121c33f2); border: 1px solid #ffd75e66;
+      border-radius: 14px; padding: 7px 14px 7px 9px; pointer-events: none;
+      box-shadow: 0 10px 30px #000a, 0 0 0 4px #ffd75e14; animation: bihandIn .3s cubic-bezier(.2,1.5,.4,1);
+    }
+    #bihand-pop[hidden] { display: none; }
+    #bihand-pop svg { width: 30px; height: 30px; }
+    #bihand-pop b { display: block; font-size: 10px; letter-spacing: 2px; color: #ffd75e; }
+    #bihand-pop span { display: block; font-size: 9px; color: #b9c6e6; margin-top: 1px; }
+    @keyframes bihandIn { from { opacity: 0; transform: translate(-50%, -12px) scale(.85); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+    canvas.glove-cursor { cursor: none !important; }
+    .ball-thumb { width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 1px 2px #000c; }
+    @media (max-width: 680px) {
+      .gdesc { display: none; }
+      .gball { width: 52px; height: 52px; }
+      .lobby-title { margin-top: 8px; }
+      .sel-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+    }
   </style>
 </head>
 <body>
@@ -499,14 +597,33 @@
     </div>
   </div>
 
+  <div id="bihand-pop" hidden aria-live="polite">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 12.1V5.5a1.35 1.35 0 0 1 2.7 0v4.2l4.7.9c1 .25 1.6 1.3 1.25 2.3l-1.2 4.4c-.35 1.3-1.5 2.1-2.9 2.1h-1.9c-1.1 0-2.1-.4-2.9-1.2l-2.6-2.9c-.6-.7-.4-1.7.4-2.2l1.5-.9z" fill="#f5f3ec" stroke="#101418" stroke-width="1.25" stroke-linejoin="round"/><circle cx="11.4" cy="20.6" r="0.9" fill="#ffd75e"/></svg>
+    <div><b>BALL IN HAND</b><span id="bihand-sub">Seret bola putih ke posisi mana pun di meja</span></div>
+  </div>
+
   <div id="toast"></div>
 
   <div class="overlay open" id="lobby-overlay">
-    <div class="card">
-      <h1>CueMaster 8-Ball</h1>
-      <p class="sub">PWA biliar 2.5D ringan — bisa main offline atau mabar 1v1 beda HP via Kode Room.</p>
+    <div class="card lobby-card">
+      <div class="lobby-badge">P O O L &nbsp;·&nbsp; 8 &amp; 9 B O L A</div>
+      <h1 class="lobby-title">CUEMASTER <em>8-BALL</em></h1>
+      <p class="lobby-sub">Mabar 1v1 online beda HP, lawan AI, atau 2 pemain di 1 layar.</p>
 
-      <div class="row" style="margin-bottom:10px;">
+      <div class="gcards" role="group" aria-label="Pilih permainan">
+        <button class="gcard active" data-game="8" type="button">
+          <span class="gball g8"><i>8</i></span>
+          <span class="gname">8 BALL</span>
+          <span class="gdesc">Tuntaskan kelompokmu dulu — bola 8 yang menentukan</span>
+        </button>
+        <button class="gcard" data-game="9" type="button">
+          <span class="gball g9"><i>9</i></span>
+          <span class="gname">9 BALL</span>
+          <span class="gdesc">Kena bola terendah duluan — bola 9 jadi penentunya</span>
+        </button>
+      </div>
+
+      <div class="row name-row">
         <input type="text" id="player-name-input" maxlength="16" placeholder="Nama kamu (contoh: Budi)" />
       </div>
 
@@ -535,6 +652,19 @@
         </div>
       </div>
 
+      <div class="sel-row">
+        <span class="sel-label">KARPET</span>
+        <div class="swatches" id="feltRow" role="group" aria-label="Warna karpet meja"></div>
+      </div>
+      <div class="sel-row">
+        <span class="sel-label">MEJA</span>
+        <div class="swatches" id="tableRow" role="group" aria-label="Gaya frame meja"></div>
+      </div>
+      <div class="sel-row cue-sel-row">
+        <span class="sel-label">CUE</span>
+        <div class="cue-strip" id="cueStrip" role="listbox" aria-label="Pilih cue"></div>
+      </div>
+
       <div id="install-banner">
         <span id="install-text">Pasang CueMaster di layar utama agar full-screen &amp; bisa offline.</span>
         <button id="btn-install-pwa" class="green">Install</button>
@@ -546,7 +676,6 @@
       </div>
     </div>
   </div>
-
   <div class="overlay" id="waiting-overlay">
     <div class="card" style="max-width:440px;text-align:center;">
       <h1>Room Siap!</h1>

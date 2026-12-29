@@ -1,4 +1,4 @@
-import type { PlayerId, PublicRoomState, Vec2 } from "../shared/types.js";
+import type { GameType, PlayerId, PublicRoomState, Vec2 } from "../shared/types.js";
 
 export interface RoomSession {
   code: string;
@@ -43,11 +43,11 @@ export function buildInviteUrl(code: string): string {
   return url.toString();
 }
 
-export async function createRoom(name: string): Promise<{ session: RoomSession; room: PublicRoomState }> {
+export async function createRoom(name: string, gameType: GameType = "8"): Promise<{ session: RoomSession; room: PublicRoomState }> {
   const res = await fetch("/api/room/create", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, gameType }),
   });
   const data = await parseJsonSafe(res);
   if (!res.ok) throw new Error(String(data.error || "Gagal membuat room."));

@@ -1,4 +1,4 @@
-import type { Ball, CueShotInput, Pocket, RailSegment, ShotTelemetry, Vec2 } from "./types.js";
+import type { Ball, CueShotInput, GameType, Pocket, RailSegment, ShotTelemetry, Vec2 } from "./types.js";
 
 export interface GhostBallPreview {
   hitBallId: number | null;
@@ -81,8 +81,40 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-export function createInitialRack(seed: number): Ball[] {
+function createNineRack(rand: () => number): Ball[] {
+  const dx = 2 * TABLE.R * 0.8660254 + 0.0003;
+  const dy = 2 * TABLE.R + 0.0003;
+  const shuffle = (arr: number[]) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  };
+  const rest = [2, 3, 4, 5, 6, 7, 8];
+  shuffle(rest);
+  const balls: Ball[] = [
+    { id: 0, pos: { x: HEAD_STRING_X, y: 0 }, vel: { x: 0, y: 0 }, omega: { x: 0, y: 0, z: 0 }, pocketed: false },
+    { id: 1, pos: { x: FOOT_SPOT_X, y: 0 }, vel: { x: 0, y: 0 }, omega: { x: 0, y: 0, z: 0 }, pocketed: false },
+    { id: 9, pos: { x: FOOT_SPOT_X + 2 * dx, y: 0 }, vel: { x: 0, y: 0 }, omega: { x: 0, y: 0, z: 0 }, pocketed: false },
+  ];
+  const rows: Array<{ x: number; ys: number[] }> = [
+    { x: FOOT_SPOT_X + dx, ys: [-dy / 2, dy / 2] },
+    { x: FOOT_SPOT_X + 2 * dx, ys: [-dy, dy] },
+    { x: FOOT_SPOT_X + 3 * dx, ys: [-dy / 2, dy / 2] },
+    { x: FOOT_SPOT_X + 4 * dx, ys: [0] },
+  ];
+  let i = 0;
+  for (const row of rows) {
+    for (const y of row.ys) {
+      balls.push({ id: rest[i++], pos: { x: row.x, y }, vel: { x: 0, y: 0 }, omega: { x: 0, y: 0, z: 0 }, pocketed: false });
+    }
+  }
+  return balls;
+}
+
+export function createInitialRack(seed: number, gameType: GameType = "8"): Ball[] {
   const rand = mulberry32(seed);
+  if (gameType === "9") return createNineRack(rand);
   const solids = [1, 2, 3, 4, 5, 6, 7];
   const stripes = [9, 10, 11, 12, 13, 14, 15];
 
@@ -543,20 +575,24 @@ export function findSafeCueRespawn(balls: Ball[], kitchenOnly: boolean): Vec2 {
   return { x: -0.9, y: 0 };
 }
 
-export function respawnEightBall(balls: Ball[]): void {
-  const eight = balls.find((b) => b.id === 8);
-  if (!eight) return;
+export function respawnBall(balls: Ball[], id: number): void {
+  const target = balls.find((b) => b.id === id);
+  if (!target) return;
   for (let x = FOOT_SPOT_X; x <= TABLE.W / 2 - 0.08; x += 0.065) {
     const pos = { x, y: 0 };
     const blocked = balls.some(
-      (b) => b.id !== 8 && !b.pocketed && Math.hypot(pos.x - b.pos.x, pos.y - b.pos.y) < 2 * TABLE.R + 0.002
+      (b) => b.id !== id && !b.pocketed && Math.hypot(pos.x - b.pos.x, pos.y - b.pos.y) < 2 * TABLE.R + 0.002
     );
     if (!blocked) {
-      eight.pos = pos;
-      eight.pocketed = false;
-      eight.vel = { x: 0, y: 0 };
-      eight.omega = { x: 0, y: 0, z: 0 };
+      target.pos = pos;
+      target.pocketed = false;
+      target.vel = { x: 0, y: 0 };
+      target.omega = { x: 0, y: 0, z: 0 };
       return;
     }
   }
+}
+
+export function respawnEightBall(balls: Ball[]): void {
+  respawnBall(balls, 8);
 }

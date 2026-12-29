@@ -15,7 +15,8 @@ import { toPublicRoom, type StoredRoom } from "../_lib/roomTypes.js";
 export async function POST(request: Request): Promise<Response> {
   try {
     const redis = getRedis();
-    const body = (await request.json().catch(() => ({}))) as { name?: string };
+    const body = (await request.json().catch(() => ({}))) as { name?: string; gameType?: string };
+    const gameType = body.gameType === "9" ? ("9" as const) : ("8" as const);
     const playerName = sanitizeName(body.name, "Host");
     const token = generateToken();
     const now = Date.now();
@@ -33,8 +34,8 @@ export async function POST(request: Request): Promise<Response> {
           p1: { name: playerName, lastSeenAt: now },
           p2: null,
         },
-        balls: createInitialRack(rackSeed),
-        rules: createInitialRules("p1"),
+        balls: createInitialRack(rackSeed, gameType),
+        rules: createInitialRules("p1", gameType),
         aimPreview: null,
         lastShot: null,
         turnDeadlineAt: now + TURN_DURATION_MS,

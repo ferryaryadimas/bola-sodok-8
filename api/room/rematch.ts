@@ -37,8 +37,9 @@ export async function POST(request: Request): Promise<Response> {
     room.shotSeq = prevSeq + 1;
     room.status = "playing";
     room.rackSeed = seed;
-    room.balls = createInitialRack(seed);
-    room.rules = createInitialRules(nextBreaker);
+    const gameType = room.rules.gameType ?? "8";
+    room.balls = createInitialRack(seed, gameType);
+    room.rules = createInitialRules(nextBreaker, gameType);
     room.aimPreview = null;
     room.lastShot = null;
     room.turnDeadlineAt = now + TURN_DURATION_MS;

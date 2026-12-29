@@ -9,6 +9,7 @@ export interface InputCallbacks {
   isKitchenOnly: () => boolean;
   onAimChange: (dir: Vec2, pull: number) => void;
   onCueMoved: (pos: Vec2, valid: boolean) => void;
+  onPlaceCommitted?: () => void;
   onSpinChange: (spin: Vec2) => void;
   onShoot: (power: number) => void;
   onUnlockAudio: () => void;
@@ -142,6 +143,7 @@ export class InputController {
         if (this.draggingCue) {
           const cue = this.cb.getBalls().find((b) => b.id === 0);
           if (cue) this.cb.onCueMoved(cue.pos, true);
+          this.cb.onPlaceCommitted?.();
         }
         this.aimingPointerId = null;
         this.draggingCue = false;

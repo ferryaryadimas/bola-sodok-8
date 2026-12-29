@@ -1,7 +1,9 @@
 import { chooseAiShot } from "./game/aiBot.js";
 import { AudioEngine } from "./game/audioEngine.js";
 import { InputController } from "./game/inputController.js";
-import { BALL_COLORS, PoolRenderer } from "./game/renderer25d.js";
+import { FELT_THEMES, FRAME_THEMES, PoolRenderer } from "./game/renderer25d.js";
+import { CUES, CUE_H, CUE_W, getCueById, getCueSprite } from "./game/cues.js";
+import { ballThumb } from "./game/ballThumb.js";
 import {
   buildInviteUrl,
   createRoom,
@@ -30,6 +32,7 @@ import type {
   Ball,
   CueShotInput,
   GameMode,
+  GameType,
   MatchRulesState,
   PlayerId,
   PublicRoomState,
@@ -42,6 +45,10 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const canvas = $<HTMLCanvasElement>("pool-canvas");
 const tableStage = $("table-stage");
 const lobbyOverlay = $("lobby-overlay");
+const bihandPop = $("bihand-pop");
+const feltRowEl = $("feltRow");
+const tableRowEl = $("tableRow");
+const cueStripEl = $("cueStrip");
 const waitingOverlay = $("waiting-overlay");
 const gameoverOverlay = $("gameover-overlay");
 const toastEl = $("toast");
@@ -60,13 +67,30 @@ const { rails, pockets } = createTableGeometry();
 const renderer = new PoolRenderer(canvas);
 const audio = new AudioEngine();
 
-let mode: GameMode = "local";
+let mode: GameMode = "ai";
 let aiDifficulty: AiDifficulty = "medium";
 let p1Name = "Pemain 1";
 let p2Name = "Pemain 2";
 
-let balls: Ball[] = createInitialRack(Date.now());
-let rules: MatchRulesState = createInitialRules("p1");
+let gameType: GameType = "8";
+let feltId = FELT_THEMES[0].id;
+let frameId = FRAME_THEMES[0].id;
+let selectedCueId = CUES[0].id;
+let potLog: Array<{ ballId: number; by: PlayerId }> = [];
+let lastShooter: PlayerId = "p1";
+let pointerScreen: Vec2 | null = null;
+try {
+  const savedGame = localStorage.getItem("cuemaster-game");
+  if (savedGame === "9" || savedGame === "8") gameType = savedGame;
+  feltId = localStorage.getItem("cuemaster-felt") ?? feltId;
+  frameId = localStorage.getItem("cuemaster-frame") ?? frameId;
+  selectedCueId = localStorage.getItem("cuemaster-cue") ?? selectedCueId;
+} catch {}
+renderer.setTable(feltId, frameId);
+renderer.setCue(selectedCueId);
+
+let balls: Ball[] = createInitialRack(Date.now(), gameType);
+let rules: MatchRulesState = createInitialRules("p1", gameType);
 let simulating = false;
 let shotBallsBefore: Ball[] = [];
 let activeTel: ShotTelemetry = createEmptyTelemetry();
@@ -134,6 +158,7 @@ const input = new InputController(
     isBallInHand: () => rules.ballInHand,
     isKitchenOnly: () => rules.kitchenOnly,
     onUnlockAudio: () => audio.unlock(),
+    onPlaceCommitted: () => audio.playBallPlace(),
     onCueMoved: (pos, valid) => {
       cueDragValid = valid;
       if (mode === "online" && session) throttledSendAim(pos);
@@ -163,10 +188,13 @@ function startShotPlayback(shotInput: CueShotInput, startBalls?: Ball[]): void {
   simElapsed = 0;
   cueTrail = [];
   simulating = true;
+  lastShooter = rules.turn;
 
   const cue = balls.find((b) => b.id === 0)!;
   applyCueStrike(cue, shotInput);
-  audio.playCueStrike(shotInput.power);
+  if (rules.phase === "BREAK") audio.playBreakShot();
+  else audio.playCueStrike(shotInput.power);
+  updateHud();
 }
 
 async function handleShootRequest(power: number): Promise<void> {
@@ -226,6 +254,11 @@ function finishLocalOrOnlineShot(): void {
   }
 
   if (rules.lastMessage.startsWith("Foul")) audio.playFoul();
+  else if (rules.turn !== lastShooter) audio.playTurnChime();
+  const finalPocketed = new Set(balls.filter((b) => b.pocketed).map((b) => b.id));
+  for (const p of activeTel.pocketedIds) {
+    if (finalPocketed.has(p.ballId)) potLog.push({ ballId: p.ballId, by: lastShooter });
+  }
   showToast(rules.lastMessage);
   updateHud();
 
@@ -252,7 +285,7 @@ function scheduleAiTurn(): void {
     ) {
       return;
     }
-    const aiShot = chooseAiShot(balls, pockets, rules.groups.p2, aiDifficulty, rules.phase === "BREAK");
+    const aiShot = chooseAiShot(balls, pockets, rules.groups.p2, aiDifficulty, rules.phase === "BREAK", rules.gameType ?? "8");
     input.setAimDir({ x: aiShot.dirX, y: aiShot.dirY });
     aiStrikeTimer = window.setTimeout(() => {
       if (mode === "ai" && rules.turn === "p2" && !simulating && !lobbyOverlay.classList.contains("open")) {
@@ -359,18 +392,36 @@ function startPolling(): void {
   }, 700);
 }
 
-function renderBallDots(container: HTMLElement, player: PlayerId): void {
+function renderTray(container: HTMLElement, player: PlayerId): void {
   container.innerHTML = "";
-  const grp = rules.groups[player];
-  if (!grp) return;
-  const ids = grp === "solid" ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15];
-  ids.forEach((id) => {
-    const b = balls.find((x) => x.id === id);
-    const dot = document.createElement("span");
-    dot.className = `ball-dot ${grp}${b?.pocketed ? " gone" : ""}`;
-    dot.style.setProperty("--c", BALL_COLORS[id]);
-    container.appendChild(dot);
-  });
+  const ids = potLog
+    .filter((e) => e.by === player)
+    .map((e) => e.ballId)
+    .sort((a, b) => (a === 8 || a === 9 ? 99 : a) - (b === 8 || b === 9 ? 99 : b));
+  for (const id of ids) {
+    const img = document.createElement("img");
+    img.className = "ball-thumb";
+    img.src = ballThumb(id);
+    img.alt = `Bola ${id}`;
+    container.appendChild(img);
+  }
+}
+
+function syncBihandPop(): void {
+  const show =
+    rules.ballInHand &&
+    rules.phase !== "GAME_OVER" &&
+    !simulating &&
+    !lobbyOverlay.classList.contains("open") &&
+    !waitingOverlay.classList.contains("open");
+  bihandPop.hidden = !show;
+  const sub = document.getElementById("bihand-sub");
+  if (sub) {
+    sub.textContent = rules.kitchenOnly
+      ? "Seret bola putih ke area kitchen (belakang garis)"
+      : "Seret bola putih ke posisi mana pun di meja";
+  }
+  canvas.classList.toggle("glove-cursor", show && canLocalPlayerInteract());
 }
 
 function updateHud(): void {
@@ -378,13 +429,17 @@ function updateHud(): void {
   p2NameEl.textContent = p2Name;
   p1Card.classList.toggle("active", rules.turn === "p1" && rules.phase !== "GAME_OVER");
   p2Card.classList.toggle("active", rules.turn === "p2" && rules.phase !== "GAME_OVER");
-  renderBallDots(p1BallsEl, "p1");
-  renderBallDots(p2BallsEl, "p2");
+  renderTray(p1BallsEl, "p1");
+  renderTray(p2BallsEl, "p2");
 
+  const gt = (rules.gameType ?? gameType) === "9" ? "9 BALL" : "8 BALL";
   modePill.textContent =
-    mode === "online" ? "ONLINE 1V1" : mode === "ai" ? `VS AI (${aiDifficulty.toUpperCase()})` : "2 PEMAIN";
+    gt +
+    " · " +
+    (mode === "online" ? "ONLINE 1V1" : mode === "ai" ? `VS AI (${aiDifficulty.toUpperCase()})` : "2 PEMAIN");
   roomCodePill.style.display = mode === "online" && session ? "inline-block" : "none";
   timerPill.style.display = mode === "online" && rules.phase !== "GAME_OVER" ? "inline-block" : "none";
+  syncBihandPop();
 }
 
 function openGameOver(): void {
@@ -401,8 +456,9 @@ function startOfflineMatch(nextMode: "local" | "ai"): void {
   mode = nextMode;
   p1Name = ($<HTMLInputElement>("player-name-input").value.trim() || "Pemain 1").slice(0, 16);
   p2Name = nextMode === "ai" ? `AI ${aiDifficulty}` : "Pemain 2";
-  balls = createInitialRack(Date.now());
-  rules = createInitialRules("p1");
+  balls = createInitialRack(Date.now(), gameType);
+  rules = createInitialRules("p1", gameType);
+  potLog = [];
   simulating = false;
   cueTrail = [];
   input.resetSpin();
@@ -432,7 +488,11 @@ function gameLoop(now: number): void {
       stepPhysicsFrame(balls, rails, pockets, FIXED_DT, activeTel, {
         onBallHit: (spd) => audio.playBallHit(spd),
         onRailHit: (spd) => audio.playRailHit(spd),
-        onPocket: () => audio.playPocket(),
+        onPocket: (ballId, pocketId) => {
+          audio.playPocket();
+          const pk = pockets.find((p) => p.id === pocketId);
+          if (pk) renderer.spawnPocketFx(pk.pos, ballId);
+        },
       });
       renderer.advanceBallVisuals(balls, FIXED_DT);
       accumulator -= FIXED_DT;
@@ -484,6 +544,8 @@ function gameLoop(now: number): void {
     kitchenOnly: rules.kitchenOnly,
     cueDragValid,
     cueTrail,
+    rules,
+    pointerScreen,
   });
 
   requestAnimationFrame(gameLoop);
@@ -515,12 +577,13 @@ $("btn-create-room").addEventListener("click", async () => {
   $("lobby-error").textContent = "";
   try {
     const name = $<HTMLInputElement>("player-name-input").value.trim() || "Host";
-    const res = await createRoom(name);
+    const res = await createRoom(name, gameType);
     session = res.session;
     mode = "online";
     onlineShotSeq = res.room.shotSeq;
     balls = cloneBalls(res.room.balls);
     rules = res.room.rules;
+    potLog = [];
     p1Name = res.room.players.p1.name;
     p2Name = "Menunggu...";
     turnDeadlineAt = res.room.turnDeadlineAt;
@@ -549,6 +612,7 @@ $("btn-join-room").addEventListener("click", async () => {
     onlineShotSeq = res.room.shotSeq;
     balls = cloneBalls(res.room.balls);
     rules = res.room.rules;
+    potLog = [];
     p1Name = res.room.players.p1.name;
     p2Name = res.room.players.p2?.name ?? "Teman";
     turnDeadlineAt = res.room.turnDeadlineAt;
@@ -618,6 +682,7 @@ $("btn-rematch").addEventListener("click", async () => {
       rules = room.rules;
       turnDeadlineAt = room.turnDeadlineAt;
       cueTrail = [];
+      potLog = [];
       input.resetSpin();
       input.setAimDir({ x: 1, y: 0 });
       gameoverOverlay.classList.remove("open");
@@ -687,6 +752,126 @@ if ("serviceWorker" in navigator) {
       });
     }).catch(() => {});
   });
+}
+
+
+/* ---------- pemilih karpet & meja & cue (beranda) ---------- */
+function persist(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+function buildSwatches(): void {
+  const persistBoth = (felt: string, frame: string) => {
+    renderer.setTable(felt, frame);
+    for (const [i, el] of Array.from(feltRowEl.children).entries()) el.classList.toggle("active", FELT_THEMES[i].id === felt);
+    for (const [i, el] of Array.from(tableRowEl.children).entries()) el.classList.toggle("active", FRAME_THEMES[i].id === frame);
+  };
+  FELT_THEMES.forEach((f) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch" + (f.id === feltId ? " active" : "");
+    b.title = `Karpet ${f.name}`;
+    b.setAttribute("aria-label", `Karpet ${f.name}`);
+    b.innerHTML = `<span class="chip" style="background:radial-gradient(circle at 36% 30%, ${f.f[0]}, ${f.f[1]} 55%, ${f.f[2]})"></span><span>${f.short}</span>`;
+    b.addEventListener("click", () => {
+      audio.playUiClick();
+      feltId = f.id;
+      persist("cuemaster-felt", f.id);
+      persistBoth(feltId, frameId);
+    });
+    feltRowEl.appendChild(b);
+  });
+  FRAME_THEMES.forEach((t) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch" + (t.id === frameId ? " active" : "");
+    b.title = `Meja ${t.name}`;
+    b.setAttribute("aria-label", `Meja ${t.name}`);
+    b.innerHTML = `<span class="chip" style="background:linear-gradient(150deg, ${t.hi} 0%, ${t.mid} 45%, ${t.lo} 100%);box-shadow:inset 0 0 0 3px ${t.edge}, inset 0 2px 3px #ffffff2e, 0 2px 5px #0008"></span><span>${t.short}</span>`;
+    b.addEventListener("click", () => {
+      audio.playUiClick();
+      frameId = t.id;
+      persist("cuemaster-frame", t.id);
+      persistBoth(feltId, frameId);
+    });
+    tableRowEl.appendChild(b);
+  });
+}
+
+function buildCueStrip(): void {
+  for (const q of CUES) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cue-item" + (q.id === selectedCueId ? " active" : "");
+    b.dataset.id = q.id;
+    b.title = q.name;
+    b.setAttribute("role", "option");
+    const cv = document.createElement("canvas");
+    cv.width = CUE_W;
+    cv.height = CUE_H;
+    cv.setAttribute("aria-hidden", "true");
+    const s = cv.getContext("2d");
+    if (s) s.drawImage(getCueSprite(q), 0, 0);
+    const nm = document.createElement("b");
+    nm.textContent = q.name;
+    const cl = document.createElement("span");
+    cl.textContent = q.coll;
+    b.append(cv, nm, cl);
+    b.addEventListener("click", () => {
+      audio.playUiClick();
+      selectedCueId = q.id;
+      persist("cuemaster-cue", q.id);
+      renderer.setCue(q.id);
+      syncCueUI();
+    });
+    cueStripEl.appendChild(b);
+  }
+}
+
+function syncCueUI(): void {
+  for (const el of Array.from(cueStripEl.children) as HTMLElement[]) {
+    el.classList.toggle("active", el.dataset.id === selectedCueId);
+  }
+}
+
+function wireGameCards(): void {
+  const cards = Array.from(document.querySelectorAll<HTMLButtonElement>(".gcard"));
+  const sync = () => {
+    for (const c of cards) c.classList.toggle("active", c.dataset.game === gameType);
+  };
+  for (const c of cards) {
+    c.addEventListener("click", () => {
+      audio.playUiClick();
+      const g: GameType = c.dataset.game === "9" ? "9" : "8";
+      if (g !== gameType) {
+        gameType = g;
+        potLog = [];
+        persist("cuemaster-game", g);
+      }
+      sync();
+    });
+  }
+  sync();
+}
+
+buildSwatches();
+buildCueStrip();
+wireGameCards();
+
+/* ---------- posisi pointer untuk kursor tangan di ball-in-hand ---------- */
+canvas.addEventListener("pointermove", (ev) => {
+  const rect = canvas.getBoundingClientRect();
+  pointerScreen = { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+});
+canvas.addEventListener("pointerleave", () => {
+  pointerScreen = null;
+});
+
+/* ---------- SFX klik untuk tombol UI beranda ---------- */
+for (const id of ["btn-play-ai", "btn-play-local", "btn-create-room", "btn-join-room", "btn-rematch", "btn-back-lobby", "btn-cancel-wait", "menu-btn", "spin-btn", "spin-close-btn", "spin-reset-btn"]) {
+  document.getElementById(id)?.addEventListener("click", () => audio.playUiClick());
 }
 
 updateHud();

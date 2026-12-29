@@ -6,6 +6,7 @@ export type BallGroup = "solid" | "stripe";
 export type GamePhase = "BREAK" | "PLAYING" | "GAME_OVER";
 export type GameMode = "local" | "ai" | "online";
 export type AiDifficulty = "easy" | "medium" | "hard";
+export type GameType = "8" | "9";
 
 export interface Ball {
   id: number;
@@ -49,6 +50,7 @@ export interface ShotTelemetry {
 }
 
 export interface MatchRulesState {
+  gameType: GameType;
   phase: GamePhase;
   turn: PlayerId;
   groups: Record<PlayerId, BallGroup | null>;

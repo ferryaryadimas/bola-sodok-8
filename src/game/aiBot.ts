@@ -1,6 +1,6 @@
 import { TABLE, computeGhostBallAim } from "../shared/poolPhysics.js";
-import { ballGroupOf } from "../shared/rules.js";
-import type { AiDifficulty, Ball, BallGroup, CueShotInput, Pocket } from "../shared/types.js";
+import { ballGroupOf, lowestBallId } from "../shared/rules.js";
+import type { AiDifficulty, Ball, BallGroup, CueShotInput, GameType, Pocket } from "../shared/types.js";
 
 function isPathClear(balls: Ball[], x1: number, y1: number, x2: number, y2: number, ignoreIds: number[]): boolean {
   const vx = x2 - x1;
@@ -25,7 +25,8 @@ export function chooseAiShot(
   pockets: Pocket[],
   group: BallGroup | null,
   difficulty: AiDifficulty,
-  isBreak: boolean
+  isBreak: boolean,
+  gameType: GameType = "8"
 ): CueShotInput {
   const cue = balls.find((b) => b.id === 0)!;
 
@@ -42,14 +43,18 @@ export function chooseAiShot(
     };
   }
 
-  const ownBalls = group
-    ? balls.filter((b) => !b.pocketed && ballGroupOf(b.id) === group)
-    : [];
-  const targets = group
-    ? ownBalls.length > 0
-      ? ownBalls
-      : balls.filter((b) => !b.pocketed && b.id === 8)
-    : balls.filter((b) => !b.pocketed && b.id !== 0 && b.id !== 8);
+  const ownBalls = gameType === "9"
+    ? (() => { const lo = lowestBallId(balls); return lo === null ? [] : balls.filter((b) => !b.pocketed && b.id === lo); })()
+    : group
+      ? balls.filter((b) => !b.pocketed && ballGroupOf(b.id) === group)
+      : [];
+  const targets = gameType === "9"
+    ? ownBalls
+    : group
+      ? ownBalls.length > 0
+        ? ownBalls
+        : balls.filter((b) => !b.pocketed && b.id === 8)
+      : balls.filter((b) => !b.pocketed && b.id !== 0 && b.id !== 8);
 
   let bestScore = -Infinity;
   let bestDirX = 1;

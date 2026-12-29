@@ -1,5 +1,5 @@
-import { findSafeCueRespawn, respawnEightBall } from "./poolPhysics.js";
-import type { Ball, BallGroup, MatchRulesState, PlayerId, ShotTelemetry } from "./types.js";
+import { findSafeCueRespawn, respawnBall } from "./poolPhysics.js";
+import type { Ball, BallGroup, GameType, MatchRulesState, PlayerId, ShotTelemetry } from "./types.js";
 
 export function ballGroupOf(ballId: number): BallGroup | null {
   if (ballId >= 1 && ballId <= 7) return "solid";
@@ -11,8 +11,9 @@ export function otherPlayer(p: PlayerId): PlayerId {
   return p === "p1" ? "p2" : "p1";
 }
 
-export function createInitialRules(firstTurn: PlayerId = "p1"): MatchRulesState {
+export function createInitialRules(firstTurn: PlayerId = "p1", gameType: GameType = "8"): MatchRulesState {
   return {
+    gameType,
     phase: "BREAK",
     turn: firstTurn,
     groups: { p1: null, p2: null },
@@ -20,8 +21,32 @@ export function createInitialRules(firstTurn: PlayerId = "p1"): MatchRulesState 
     kitchenOnly: true,
     winner: null,
     endReason: null,
-    lastMessage: "Break shot! Tarik slider kiri atau atur posisi bola putih.",
+    lastMessage:
+      gameType === "9"
+        ? "9 Ball! Break! Bola terendah harus disentuh duluan."
+        : "Break shot! Tarik slider kiri atau atur posisi bola putih.",
   };
+}
+
+export function lowestBallId(balls: Ball[]): number | null {
+  let lo: number | null = null;
+  for (const b of balls) {
+    if (b.pocketed || b.id < 1) continue;
+    if (lo === null || b.id < lo) lo = b.id;
+  }
+  return lo;
+}
+
+/** Apakah menyentuh bola `ballId` legal sebagai kontak pertama? Dipakai renderer + AI. */
+export function isLegalFirstHit(rules: MatchRulesState, balls: Ball[], ballId: number): boolean {
+  if (rules.gameType === "9") {
+    const lo = lowestBallId(balls);
+    return lo === null || ballId === lo;
+  }
+  const g = rules.groups[rules.turn];
+  if (!g) return rules.phase === "BREAK" ? true : ballId !== 8;
+  const ownLeft = balls.some((b) => !b.pocketed && ballGroupOf(b.id) === g);
+  return ownLeft ? ballGroupOf(ballId) === g : ballId === 8;
 }
 
 export function evaluateShotRules(
@@ -33,23 +58,31 @@ export function evaluateShotRules(
   const shooter = prev.turn;
   const opp = otherPlayer(shooter);
   const wasBreak = prev.phase === "BREAK";
+  const gameType: GameType = prev.gameType ?? "8";
+  const is9 = gameType === "9";
+  const winId = is9 ? 9 : 8;
 
   const groups: Record<PlayerId, BallGroup | null> = { ...prev.groups };
   const pocketedIds = tel.pocketedIds.map((p) => p.ballId);
   const cueScratched = pocketedIds.includes(0);
-  const eightPocketed = pocketedIds.includes(8);
-  const objectPocketed = pocketedIds.filter((id) => id !== 0 && id !== 8);
+  const winPocketed = pocketedIds.includes(winId);
+  const objectPocketed = pocketedIds.filter((id) => id !== 0 && id !== winId);
 
   const shooterGroupBefore = groups[shooter];
   const ownRemainingBefore = shooterGroupBefore
     ? ballsBefore.filter((b) => !b.pocketed && ballGroupOf(b.id) === shooterGroupBefore).length
     : 7;
+  const lowestNine = is9 ? lowestBallId(ballsBefore) : null;
 
   let foulReason: string | null = null;
   if (tel.firstHitBallId === null) {
     foulReason = "Bola putih tidak menyentuh bola mana pun!";
   } else if (cueScratched) {
     foulReason = "Scratch! Bola putih masuk lubang.";
+  } else if (is9) {
+    if (lowestNine !== null && tel.firstHitBallId !== lowestNine) {
+      foulReason = `Harus mengenai bola ${lowestNine} lebih dulu!`;
+    }
   } else if (shooterGroupBefore !== null) {
     const firstGroup = ballGroupOf(tel.firstHitBallId);
     if (ownRemainingBefore > 0 && firstGroup !== shooterGroupBefore) {
@@ -61,32 +94,34 @@ export function evaluateShotRules(
     foulReason = "Tidak boleh mengenai Bola 8 saat meja masih terbuka!";
   }
 
-  if (!foulReason && objectPocketed.length === 0 && !eightPocketed && !tel.railHitAfterContact) {
+  if (!foulReason && objectPocketed.length === 0 && !winPocketed && !tel.railHitAfterContact) {
     foulReason = "Tidak ada bola yang masuk atau menyentuh dinding!";
   }
 
-  if (eightPocketed) {
+  if (winPocketed) {
     if (wasBreak) {
       if (cueScratched) {
         return {
           ...prev,
+          gameType,
           phase: "GAME_OVER",
           winner: opp,
-          endReason: "Bola 8 masuk bersamaan scratch saat break!",
+          endReason: `Bola ${winId} masuk bersamaan scratch saat break!`,
           ballInHand: false,
           kitchenOnly: false,
-          lastMessage: "Bola 8 + scratch saat break — kalah!",
+          lastMessage: `Bola ${winId} + scratch saat break — kalah!`,
         };
       }
-      respawnEightBall(ballsAfter);
+      respawnBall(ballsAfter, winId);
     } else {
-      const eligible = shooterGroupBefore !== null && ownRemainingBefore === 0;
+      const eligible = is9 || (shooterGroupBefore !== null && ownRemainingBefore === 0);
       if (!eligible || foulReason) {
         return {
           ...prev,
+          gameType,
           phase: "GAME_OVER",
           winner: opp,
-          endReason: !eligible ? "Bola 8 masuk terlalu cepat!" : `Foul saat memasukkan Bola 8 (${foulReason})`,
+          endReason: !eligible ? `Bola ${winId} masuk terlalu cepat!` : `Foul saat memasukkan Bola ${winId} (${foulReason})`,
           ballInHand: false,
           kitchenOnly: false,
           lastMessage: "Game Over!",
@@ -94,9 +129,10 @@ export function evaluateShotRules(
       }
       return {
         ...prev,
+        gameType,
         phase: "GAME_OVER",
         winner: shooter,
-        endReason: "Bola 8 masuk secara sah!",
+        endReason: `Bola ${winId} masuk secara sah!`,
         ballInHand: false,
         kitchenOnly: false,
         lastMessage: "Kemenangan bersih!",
@@ -113,15 +149,16 @@ export function evaluateShotRules(
   }
 
   let message = "";
-  if (!wasBreak && !foulReason && shooterGroupBefore === null && objectPocketed.length > 0) {
+  if (!is9 && !wasBreak && !foulReason && shooterGroupBefore === null && objectPocketed.length > 0) {
     const firstGroup = ballGroupOf(objectPocketed[0])!;
     groups[shooter] = firstGroup;
     groups[opp] = firstGroup === "solid" ? "stripe" : "solid";
     message = `Grup ${firstGroup === "solid" ? "Solid (1-7)" : "Stripe (9-15)"} terkunci!`;
   }
 
-  if (wasBreak && !foulReason && objectPocketed.length === 0 && tel.railCountOnBreak.length < 4) {
+  if (wasBreak && !foulReason && objectPocketed.length === 0 && !winPocketed && tel.railCountOnBreak.length < 4) {
     return {
+      gameType,
       phase: "PLAYING",
       turn: opp,
       groups,
@@ -135,6 +172,7 @@ export function evaluateShotRules(
 
   if (foulReason) {
     return {
+      gameType,
       phase: "PLAYING",
       turn: opp,
       groups,
@@ -147,14 +185,17 @@ export function evaluateShotRules(
   }
 
   const activeGroup = groups[shooter];
-  const scoredOwn = wasBreak
+  const scoredOwn = is9
     ? objectPocketed.length > 0
-    : activeGroup === null
+    : wasBreak
       ? objectPocketed.length > 0
-      : objectPocketed.some((id) => ballGroupOf(id) === activeGroup);
+      : activeGroup === null
+        ? objectPocketed.length > 0
+        : objectPocketed.some((id) => ballGroupOf(id) === activeGroup);
 
   if (scoredOwn) {
     return {
+      gameType,
       phase: "PLAYING",
       turn: shooter,
       groups,
@@ -167,6 +208,7 @@ export function evaluateShotRules(
   }
 
   return {
+    gameType,
     phase: "PLAYING",
     turn: opp,
     groups,
